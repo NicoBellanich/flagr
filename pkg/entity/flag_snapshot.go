@@ -2,6 +2,7 @@ package entity
 
 import (
 	"fmt"
+	"time"
 
 	"encoding/json"
 
@@ -29,9 +30,13 @@ func SaveFlagSnapshot(db *gorm.DB, flagID uint, updatedBy string) {
 			"err":    err,
 			"flagID": flagID,
 		}).Error("failed to find the flag when SaveFlagSnapshot")
+		tx.Rollback()
 		return
 	}
 	f.Preload(tx)
+
+	f.UpdatedBy = updatedBy
+	f.UpdatedAt = time.Now()
 
 	b, err := json.Marshal(f)
 	if err != nil {
@@ -39,6 +44,7 @@ func SaveFlagSnapshot(db *gorm.DB, flagID uint, updatedBy string) {
 			"err":    err,
 			"flagID": flagID,
 		}).Error("failed to marshal the flag into JSON when SaveFlagSnapshot")
+		tx.Rollback()
 		return
 	}
 
@@ -52,7 +58,6 @@ func SaveFlagSnapshot(db *gorm.DB, flagID uint, updatedBy string) {
 		return
 	}
 
-	f.UpdatedBy = updatedBy
 	f.SnapshotID = fs.ID
 
 	if err := tx.Save(f).Error; err != nil {
@@ -67,6 +72,7 @@ func SaveFlagSnapshot(db *gorm.DB, flagID uint, updatedBy string) {
 
 	if err := tx.Commit().Error; err != nil {
 		tx.Rollback()
+		return
 	}
 
 	logFlagSnapshotUpdate(flagID, updatedBy)
